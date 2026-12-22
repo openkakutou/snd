@@ -16,10 +16,8 @@ English — all documentation, backlog items, code comments, and other generated
 
 ## Project context <!-- keep -->
 
-This repo is a **shared, domain-independent dependency** of the OpenKakutou org (github.com/openkakutou) — it belongs to no single domain, mirroring [`sff`](https://github.com/openkakutou/sff)'s own shape and role. Its consumers:
+This repo is a **shared, domain-independent dependency** of the OpenKakutou org (github.com/openkakutou) — it belongs to no single domain, mirroring [`sff`](https://github.com/openkakutou/sff)'s own shape and role. Its consumers are the repos that pin it, in a `go.mod` or a workflow: run `python3 roadmap/dashboard/versions.py .` (from the workspace root, `kakutou/`) to see the pins that are behind. Design constraint on who may use it:
 
-- `character` — depends on it (Go module) to decode a character's own `SoundFile` and expose its samples via the WASM `load`/`LoadBytes` contract (see `character`'s backlog item 057)
-- `game` — depends on it (via the WASM build) directly, for system/common sound sets that aren't part of any character's own files, and to actually play back both those and `engine`-triggered character sounds (see `game`'s backlog item 013)
 - `engine` never depends on this repo — it only triggers `PlaySnd` as an event (`(group, sample)`), never decodes or plays audio itself (see `engine`'s backlog item 020 and roadmap decision `004`/`008`, which scope `engine` to simulation, not rendering/asset decode)
 
 Compatibility target (org-wide convention, same bar as every other parser): MUGEN 1.0/1.1 **and** Ikemen GO, validated against real community files — not just the spec. Includes Ikemen GO's own `.snd` v2 extension letting a sound entry point at an external audio file instead of embedding samples.
