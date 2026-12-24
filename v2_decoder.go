@@ -72,7 +72,7 @@ func DecodeV2Sound(r io.ReaderAt, table *V2SoundTable, group, sample int, openEx
 	if !isEmbeddedRIFFWAVE(raw) {
 		return nil, fmt.Errorf("snd: %s: unsupported external audio format (only WAV/PCM is supported)", context)
 	}
-	return decodeWAVPCMWithContext(raw, context)
+	return decodeWAVPCMLikeIkemenGO(raw, context)
 }
 
 // isEmbeddedRIFFWAVE reports whether blob starts with a RIFF/WAVE magic

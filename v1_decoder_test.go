@@ -217,10 +217,11 @@ func wavBlobCases() map[string]struct {
 		blob []byte
 		want string
 	}{
-		"data-chunk-declares-more-than-present": {riff(wavChunk("data", 0xFFFFFFF0, []byte{1, 2})), `truncated "data" chunk`},
-		"no-fmt-chunk":                          {riff(wavChunk("data", 2, []byte{1, 2})), "missing fmt chunk"},
-		"fmt-chunk-shorter-than-16-bytes":       {riff(wavChunk("fmt ", 8, make([]byte, 8)), wavChunk("data", 2, []byte{1, 2})), "fmt chunk too short (8 bytes)"},
-		"no-data-chunk":                         {riff(fmt16), "missing data chunk"},
+		"data-chunk-with-no-fmt-before-it": {riff(wavChunk("data", 0xFFFFFFF0, []byte{1, 2})), "missing fmt chunk"},
+		"fmt-chunk-the-file-cuts":          {riff(wavChunk("fmt ", 16, make([]byte, 4))), `truncated "fmt " chunk`},
+		"no-fmt-chunk":                     {riff(wavChunk("data", 2, []byte{1, 2})), "missing fmt chunk"},
+		"fmt-chunk-shorter-than-16-bytes":  {riff(wavChunk("fmt ", 8, make([]byte, 8)), wavChunk("data", 2, []byte{1, 2})), "fmt chunk too short (8 bytes)"},
+		"no-data-chunk":                    {riff(fmt16), "missing data chunk"},
 	}
 }
 
@@ -230,5 +231,59 @@ func TestDecodeWAVPCM_ReturnsSpecificError_ForMalformedChunks(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: err = %v; want it to contain %q", name, err, c.want)
 		}
+	}
+}
+
+// Ikemen GO's reader (beep's wav decoder) reads the chunks up to the "data" chunk and plays the data from
+// there: what follows it is never read, a data chunk the file cuts plays what the file has, and a 16-bit
+// data chunk of an odd size plays its whole frames. A census of 497 real .snd files had 211 sounds refused
+// for these reasons although their audio was whole.
+func TestDecodeWAVPCM_ReadsLikeIkemenGO_ChunksAfterTheDataAreNotRead(t *testing.T) {
+	whole := buildWAV(t, 1, 11025, 16, []byte{1, 0, 2, 0, 3, 0})
+	cases := map[string][]byte{
+		"a LIST chunk the file cuts": append(append([]byte(nil), whole...), wavChunk("LIST", 100, []byte("INFOISFT"))...),
+		"an ID3 chunk the file cuts": append(append([]byte(nil), whole...), wavChunk("ID3 ", 4000, []byte("ID3"))...),
+		"a trailing byte":            append(append([]byte(nil), whole...), 0x7f),
+	}
+	for name, blob := range cases {
+		got, err := decodeWAVPCM(blob, 1, 1)
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		if len(got.PCM) != 3 || got.PCM[2] != 3 {
+			t.Errorf("%s: PCM = %v", name, got.PCM)
+		}
+	}
+}
+
+func TestDecodeWAVPCM_ReadsLikeIkemenGO_ADataChunkTheFileCutsPlaysWhatItHas(t *testing.T) {
+	whole := buildWAV(t, 1, 11025, 16, []byte{1, 0, 2, 0, 3, 0, 4, 0})
+	got, err := decodeWAVPCM(whole[:len(whole)-3], 1, 1) // 5 bytes left of the 8: two whole frames
+	if err != nil {
+		t.Fatalf("a cut data chunk: %v", err)
+	}
+	if len(got.PCM) != 2 || got.PCM[1] != 2 {
+		t.Errorf("PCM = %v, want the first two samples", got.PCM)
+	}
+}
+
+func TestDecodeWAVPCM_ReadsLikeIkemenGO_OddSized16BitDataPlaysItsWholeFrames(t *testing.T) {
+	got, err := decodeWAVPCM(buildWAV(t, 1, 11025, 16, []byte{1, 0, 2, 0, 3}), 1, 1)
+	if err != nil {
+		t.Fatalf("odd-sized data: %v", err)
+	}
+	if len(got.PCM) != 2 {
+		t.Errorf("PCM = %v, want 2 samples", got.PCM)
+	}
+}
+
+// Ikemen GO stops at the data chunk, so a fmt chunk after it is never read.
+func TestDecodeWAVPCM_ReadsLikeIkemenGO_AFmtChunkAfterTheDataIsMissing(t *testing.T) {
+	blob := []byte("RIFF\x00\x00\x00\x00WAVE")
+	blob = append(blob, wavChunk("data", 2, []byte{1, 0})...)
+	blob = append(blob, wavChunk("fmt ", 16, make([]byte, 16))...)
+	if _, err := decodeWAVPCM(blob, 1, 1); err == nil || !strings.Contains(err.Error(), "missing fmt chunk") {
+		t.Errorf("err = %v, want a missing fmt chunk", err)
 	}
 }

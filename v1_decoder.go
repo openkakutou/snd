@@ -51,7 +51,7 @@ func DecodeV1Sound(r io.ReaderAt, table *V1SoundTable, group, sample int) (*Deco
 // signed 16-bit PCM, guided by its "fmt " chunk. group and sample are only
 // used to name the offending entry in error messages.
 func decodeWAVPCM(blob []byte, group, sample int) (*DecodedSound, error) {
-	return decodeWAVPCMWithContext(blob, fmt.Sprintf("sound (group %d, sample %d)", group, sample))
+	return decodeWAV(blob, fmt.Sprintf("sound (group %d, sample %d)", group, sample), true)
 }
 
 // decodeWAVPCMWithContext is decodeWAVPCM's shared core: context is
@@ -61,6 +61,21 @@ func decodeWAVPCM(blob []byte, group, sample int) (*DecodedSound, error) {
 // can name themselves precisely (e.g. including the external file's path)
 // without duplicating this RIFF/WAVE parsing logic.
 func decodeWAVPCMWithContext(blob []byte, context string) (*DecodedSound, error) {
+	return decodeWAV(blob, context, false)
+}
+
+// decodeWAVPCMLikeIkemenGO is decodeWAVPCMWithContext for audio read out of a file, as Ikemen GO reads
+// it: see decodeWAV.
+func decodeWAVPCMLikeIkemenGO(blob []byte, context string) (*DecodedSound, error) {
+	return decodeWAV(blob, context, true)
+}
+
+// decodeWAV is the RIFF/WAVE reader. With ikemen set it reads as Ikemen GO's decoder (beep's wav.Decode,
+// src/sound.go readSound) does: it goes through the chunks up to the first "data" chunk and plays from there, so
+// nothing after the data is read (a cut LIST or ID3 chunk, a fmt chunk), a data chunk that the file cuts plays what the
+// file has, and 16-bit data of an odd size plays its whole frames. Without it the whole blob must be well formed,
+// which is what a sound being added to a file must be.
+func decodeWAV(blob []byte, context string, ikemen bool) (*DecodedSound, error) {
 	if len(blob) < 12 || string(blob[0:4]) != "RIFF" || string(blob[8:12]) != "WAVE" {
 		return nil, fmt.Errorf("snd: %s: audio data is not a valid RIFF/WAVE blob", context)
 	}
@@ -71,6 +86,10 @@ func decodeWAVPCMWithContext(blob []byte, context string) (*DecodedSound, error)
 		id := string(blob[pos : pos+4])
 		size := int(binary.LittleEndian.Uint32(blob[pos+4 : pos+8]))
 		pos += 8
+		if ikemen && id == "data" {
+			dataChunk = blob[pos:min(len(blob), pos+size)]
+			break
+		}
 		if size < 0 || pos+size > len(blob) {
 			return nil, fmt.Errorf("snd: %s: truncated %q chunk", context, id)
 		}
@@ -119,7 +138,10 @@ func decodeWAVPCMWithContext(blob []byte, context string) (*DecodedSound, error)
 		}
 	case 16:
 		if len(dataChunk)%2 != 0 {
-			return nil, fmt.Errorf("snd: %s: truncated 16-bit sample data (%d bytes, not a multiple of 2)", context, len(dataChunk))
+			if !ikemen {
+				return nil, fmt.Errorf("snd: %s: truncated 16-bit sample data (%d bytes, not a multiple of 2)", context, len(dataChunk))
+			}
+			dataChunk = dataChunk[:len(dataChunk)-1]
 		}
 		pcm = make([]int16, len(dataChunk)/2)
 		for i := range pcm {

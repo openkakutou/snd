@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-24
+
+### Fixed
+- A sound is read as Ikemen GO reads it (beep's `wav.Decode`, `src/sound.go` `readSound`): the RIFF chunks are read up to the first `data` chunk and what follows is never read, a data chunk the file cuts plays what the file has, and 16-bit data of an odd size plays its whole frames. On the 496 `.snd` files of a real collection (54,309 sounds), 209 sounds were refused for a cut `LIST`/`ID3` chunk after complete audio, a cut data chunk or odd-sized data; now 4 are (3 that are not RIFF, 1 with no `data` chunk). A sound added with `Document.AddSound` must still be a well-formed WAV.
+- `Rayman/rayman.snd` of that collection is not a sound file (its first 12 bytes are zeros, followed by a list of names); its `.def` has `sound` commented out, and Ikemen GO would refuse it with "Unrecognized SND file, invalid header".
+
+### Added
+- `TestCorpus_DecodeEverySound` (`SND_CORPUS_DIR`) counts the sounds refused, by reason.
+
 ### Added
 - `FuzzSoundSets` (`ReadV1Set`, `ReadV2Set`, `ParseDocument` and its byte-exact write back); the fuzz targets run for 20 s each on CI. A 30 s run of each target and declared counts of up to 4 billion sounds found nothing to correct.
 
@@ -71,7 +80,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Read a `.snd` v1 file's header and sound table, keyed by `(group, sample)`, and decode each entry's embedded audio to raw PCM samples. Malformed headers or truncated sample data return a descriptive error naming the offending entry instead of panicking or producing silently wrong audio. Validated against real, unmodified community `.snd` files. ADPCM-encoded entries are not supported — real files and Ikemen GO's own reference sound loader only ever use plain PCM, so this is a documented, permanent scope cut rather than unverifiable speculative code.
 
-[Unreleased]: https://github.com/openkakutou/snd/compare/v0.7.2...HEAD
+[Unreleased]: https://github.com/openkakutou/snd/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/openkakutou/snd/compare/v0.7.2...v0.8.0
 [0.7.2]: https://github.com/openkakutou/snd/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/openkakutou/snd/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/openkakutou/snd/compare/v0.6.0...v0.7.0

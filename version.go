@@ -4,4 +4,4 @@
 package snd
 
 // Version is the library version.
-const Version = "0.7.2"
+const Version = "0.8.0"
