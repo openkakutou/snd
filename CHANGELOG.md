@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `FuzzSoundSets` (`ReadV1Set`, `ReadV2Set`, `ParseDocument` and its byte-exact write back); the fuzz targets run for 20 s each on CI. A 30 s run of each target and declared counts of up to 4 billion sounds found nothing to correct.
+
 ## [0.7.2] - 2026-11-17
 
 ### Security
