@@ -65,8 +65,8 @@ func DecodeV1Sound(r io.ReaderAt, table *V1SoundTable, group, sample int) (*Deco
 
 Reads and decodes the embedded audio for the sound entry keyed by
 `(group, sample)`. The entry's embedded audio must be a RIFF/WAVE blob
-carrying uncompressed PCM — 8-bit unsigned or 16-bit signed, the two
-depths real `.snd` files use.
+carrying uncompressed PCM — 8-bit unsigned, 16-bit signed or 24-bit
+signed, the depths Ikemen GO reads.
 
 **Errors**, each naming the `(group, sample)` entry:
 - the key is not in `table`
@@ -74,7 +74,7 @@ depths real `.snd` files use.
 - the blob is not a valid RIFF/WAVE container
 - the `fmt` or `data` chunk is missing or truncated
 - the WAVE format tag is not PCM (see the ADPCM note below)
-- the bit depth is neither 8 nor 16
+- the bit depth is not 8, 16 or 24
 
 `DecodeV1Sound` never panics on malformed input — every failure mode above
 returns an `error`, never a wrong or partial `DecodedSound`.
@@ -92,8 +92,8 @@ type DecodedSound struct {
 
 `PCM` is interleaved by channel and always normalized to signed 16-bit,
 regardless of the source's original bit depth: 8-bit unsigned samples are
-re-centered around zero and scaled up to use the full `int16` range.
-`BitsPerSample` still reports the *original* source depth (8 or 16), for
+re-centered around zero and scaled up to use the full `int16` range, 24-bit ones keep their
+16 high bits. `BitsPerSample` still reports the *original* source depth (8, 16 or 24), for
 callers that care.
 
 ## ADPCM is out of scope
@@ -319,8 +319,8 @@ the first one is used.
 A key outside the signed 32-bit range is refused by `AddSound`, as it is by `EncodeV1` and `EncodeV2`.
 
 **Audio rule.** `wav` must be a RIFF/WAVE blob of plain PCM, 8-bit or
-16-bit, with at least one channel and a non-zero sample rate — exactly what
-`DecodeV1Sound` and `DecodeV2Sound` read back. Anything else (ADPCM, 24-bit,
+16-bit, with at least one channel and a non-zero sample rate. `DecodeV1Sound`
+and `DecodeV2Sound` read those back, and more (24-bit). Anything else (ADPCM, 24-bit,
 a broken file) is **refused, never converted**: converting needs a
 resampler and codecs this stdlib-only library does not carry. A refused edit
 leaves the document unchanged. The same three operations are exported to

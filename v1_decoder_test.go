@@ -2,6 +2,7 @@ package snd
 
 import (
 	"encoding/binary"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -275,6 +276,24 @@ func TestDecodeWAVPCM_ReadsLikeIkemenGO_OddSized16BitDataPlaysItsWholeFrames(t *
 	}
 	if len(got.PCM) != 2 {
 		t.Errorf("PCM = %v, want 2 samples", got.PCM)
+	}
+}
+
+// Sounds 21,0 and 21,1 of the fight.snd of Ikemen GO v1.0.0 are of 24 bits. A last sample the file cuts is left out.
+func TestDecodeWAVPCM_ReadsLikeIkemenGO_24BitSamples(t *testing.T) {
+	data := []byte{
+		0xff, 0xff, 0x7f, // the highest
+		0x00, 0x00, 0x80, // the lowest
+		0x12, 0x34, 0x56,
+		0xff, 0xfe, 0xff, // -257
+		0x01, 0x02,
+	}
+	got, err := decodeWAVPCM(buildWAV(t, 1, 44100, 24, data), 21, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []int16{32767, -32768, 0x5634, -2}; !slices.Equal(got.PCM, want) || got.BitsPerSample != 24 {
+		t.Errorf("%d bits, %v, want 24, %v", got.BitsPerSample, got.PCM, want)
 	}
 }
 

@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-30
+
+### Fixed
+- A sound of 24 bits is read, as Ikemen GO v1.0.0 reads it: two sounds of its own lifebar (`fight.snd`, 21,0 and 21,1, the levels of the power bar) are, and were refused. `PCM` keeps the 16 high bits. A sound added with `Document.AddSound` must still be of 8 or 16 bits.
+
 ## [0.8.0] - 2026-12-24
 
 ### Fixed
@@ -80,7 +85,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Read a `.snd` v1 file's header and sound table, keyed by `(group, sample)`, and decode each entry's embedded audio to raw PCM samples. Malformed headers or truncated sample data return a descriptive error naming the offending entry instead of panicking or producing silently wrong audio. Validated against real, unmodified community `.snd` files. ADPCM-encoded entries are not supported — real files and Ikemen GO's own reference sound loader only ever use plain PCM, so this is a documented, permanent scope cut rather than unverifiable speculative code.
 
-[Unreleased]: https://github.com/openkakutou/snd/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/openkakutou/snd/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/openkakutou/snd/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/openkakutou/snd/compare/v0.7.2...v0.8.0
 [0.7.2]: https://github.com/openkakutou/snd/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/openkakutou/snd/compare/v0.7.0...v0.7.1

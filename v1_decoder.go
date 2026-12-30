@@ -19,7 +19,7 @@ type DecodedSound struct {
 	SampleRate int
 	// Channels is the number of interleaved audio channels.
 	Channels int
-	// BitsPerSample is the original source bit depth (8 or 16) before
+	// BitsPerSample is the original source bit depth (8, 16 or 24) before
 	// normalization to PCM.
 	BitsPerSample int
 	// PCM is the decoded audio, interleaved by channel and normalized to
@@ -29,9 +29,8 @@ type DecodedSound struct {
 
 // DecodeV1Sound reads and decodes the embedded audio for the sound entry
 // keyed by (group, sample) in table, from r. The entry's embedded audio
-// data must be a RIFF/WAVE blob carrying uncompressed PCM (8-bit unsigned
-// or 16-bit signed) — the only format real .snd files, and Ikemen GO's own
-// current sound loader, are known to use.
+// data must be a RIFF/WAVE blob carrying uncompressed PCM (8-bit unsigned,
+// 16-bit or 24-bit signed) — the depths Ikemen GO's sound loader reads.
 func DecodeV1Sound(r io.ReaderAt, table *V1SoundTable, group, sample int) (*DecodedSound, error) {
 	i, ok := table.Index(group, sample)
 	if !ok {
@@ -73,7 +72,8 @@ func decodeWAVPCMLikeIkemenGO(blob []byte, context string) (*DecodedSound, error
 // decodeWAV is the RIFF/WAVE reader. With ikemen set it reads as Ikemen GO's decoder (beep's wav.Decode,
 // src/sound.go readSound) does: it goes through the chunks up to the first "data" chunk and plays from there, so
 // nothing after the data is read (a cut LIST or ID3 chunk, a fmt chunk), a data chunk that the file cuts plays what the
-// file has, and 16-bit data of an odd size plays its whole frames. Without it the whole blob must be well formed,
+// file has, 16-bit data of an odd size plays its whole frames, and 24-bit data is read (the fight.snd of Ikemen GO v1.0.0's
+// own lifebar has some). Without it the whole blob must be well formed,
 // which is what a sound being added to a file must be.
 func decodeWAV(blob []byte, context string, ikemen bool) (*DecodedSound, error) {
 	if len(blob) < 12 || string(blob[0:4]) != "RIFF" || string(blob[8:12]) != "WAVE" {
@@ -147,8 +147,17 @@ func decodeWAV(blob []byte, context string, ikemen bool) (*DecodedSound, error) 
 		for i := range pcm {
 			pcm[i] = int16(binary.LittleEndian.Uint16(dataChunk[i*2 : i*2+2]))
 		}
+	case 24:
+		if !ikemen {
+			return nil, unsupportedDepth(context, bitsPerSample)
+		}
+		// The two high bytes of each sample, signed and little-endian.
+		pcm = make([]int16, len(dataChunk)/3)
+		for i := range pcm {
+			pcm[i] = int16(binary.LittleEndian.Uint16(dataChunk[i*3+1 : i*3+3]))
+		}
 	default:
-		return nil, fmt.Errorf("snd: %s: unsupported bit depth %d (only 8-bit and 16-bit PCM are supported)", context, bitsPerSample)
+		return nil, unsupportedDepth(context, bitsPerSample)
 	}
 
 	return &DecodedSound{
@@ -157,4 +166,8 @@ func decodeWAV(blob []byte, context string, ikemen bool) (*DecodedSound, error) 
 		BitsPerSample: bitsPerSample,
 		PCM:           pcm,
 	}, nil
+}
+
+func unsupportedDepth(context string, bitsPerSample int) error {
+	return fmt.Errorf("snd: %s: unsupported bit depth %d (only 8-bit and 16-bit PCM are supported, and 24-bit PCM to read)", context, bitsPerSample)
 }
